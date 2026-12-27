@@ -335,6 +335,13 @@ def _():
         home()
         sh("cmd statusbar expand-settings")
         time.sleep(2.5)
+        # Some phones open on the last page of tiles.
+        w, h = size()
+        for _ in range(4):
+            if find("Quick Add", wait=1):
+                break
+            sh(f"input swipe {int(w * .3)} {int(h * .28)} {int(w * .8)} {int(h * .28)} 200")
+            time.sleep(1.5)
         tap("Quick Add")
         try:
             at("QuickAddActivity", wait=8)
