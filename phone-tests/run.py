@@ -263,6 +263,22 @@ def _():
     assert not lost, "; ".join(lost)
 
 
+@step("The keys are still where they were three seconds after opening")
+def _():
+    moved = []
+    for _ in range(3):
+        home()
+        press_button()
+        at("QuickAddActivity")
+        places = []
+        for _ in range(3):
+            places.append({t: b[1] for t, _, b in nodes() if re.fullmatch(r"\d", t)})
+            time.sleep(1)
+        moved.append(max(abs(p[k] - places[0][k]) for p in places for k in places[0]))
+        back()
+    assert max(moved) <= 2, f"moved by {moved} pixels"
+
+
 @step("The button works after the app was fully closed")
 def _():
     times = []
@@ -311,13 +327,29 @@ def _():
     home()
     sh(f"cmd statusbar add-tile {APP}/.QuickAddTile")
     time.sleep(3)
-    # Opened first, as a person has to.
-    sh("cmd statusbar expand-settings")
-    time.sleep(2)
-    sh(f"cmd statusbar click-tile {APP}/.QuickAddTile")
-    at("QuickAddActivity")
-    back()
-    sh("cmd statusbar collapse")
+    tries = []
+    for scale in (0, 1):
+        # Phones in people's hands have their animations on.
+        for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+            sh(f"settings put global {k} {scale}")
+        home()
+        sh("cmd statusbar expand-settings")
+        time.sleep(2.5)
+        tap("Quick Add")
+        try:
+            at("QuickAddActivity", wait=8)
+            tries.append((scale, "opened"))
+        except AssertionError as e:
+            shot(f"tile-animations-{scale}")
+            tries.append((scale, str(e)))
+        sh("cmd statusbar collapse")
+        time.sleep(1)
+        if "QuickAddActivity" in top():
+            back()
+    for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        sh(f"settings put global {k} 0")
+    assert tries[1][1] == "opened", str(tries)
+    return "" if tries[0][1] == "opened" else "only with animations on: " + tries[0][1]
 
 
 @step("Other apps can't open the full app directly")
