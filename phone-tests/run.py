@@ -187,7 +187,13 @@ def _():
         assert "Success" in r, r
     sh(f"am start -n {APP}/.MainActivity")
     at("MainActivity", wait=60)
-    tap("Skip", wait=40)
+    assert find("Skip", wait=40), "no guide"
+    # Only setting up: right after starting, a slow virtual phone can miss a tap.
+    for _ in range(5):
+        if not find("Skip", wait=1):
+            break
+        tap("Skip")
+        time.sleep(1)
     sh(f"am start -n {OLD}/.OpenPanelActivity")
     at("QuickAddActivity")
     spend("73")
@@ -337,10 +343,10 @@ def _():
         time.sleep(2.5)
         # Some phones open on the last page of tiles.
         w, h = size()
-        for _ in range(4):
+        for _ in range(8):
             if find("Quick Add", wait=1):
                 break
-            sh(f"input swipe {int(w * .3)} {int(h * .28)} {int(w * .8)} {int(h * .28)} 200")
+            sh(f"input swipe {int(w * .15)} {int(h * .28)} {int(w * .9)} {int(h * .28)} 150")
             time.sleep(1.5)
         tap("Quick Add")
         try:
