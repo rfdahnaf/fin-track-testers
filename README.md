@@ -2,23 +2,26 @@
 
 A private expense tracker for Android. Double-press the phone's side button, type an amount, pick an account and a category, and it's saved.
 
-**Version 0.10.0, a test version.** For Android 8 or newer. It doesn't work on iPhone.
+**Version 0.12.0, a test version.** For Android 8 or newer. It doesn't work on iPhone.
 
 ## Install
 
 Open this page on your phone.
 
-1. Download **[Fin Track](https://github.com/rfdahnaf/fin-track-testers/releases/latest/download/1-Fin-Track.apk)**, open the file and tap **Install**.
+1. Download **[Fin Track](https://github.com/rfdahnaf/fin-track-testers/releases/latest/download/Fin-Track.apk)**, open the file and tap **Install**.
 2. If Android asks, allow your browser to install unknown apps. You can turn that off again afterwards.
-3. Download **[Quick Add](https://github.com/rfdahnaf/fin-track-testers/releases/latest/download/2-Quick-Add.apk)** and install it the same way. The phone's button needs it.
-4. Open Fin Track. It shows you how to turn on the double press.
+3. Open Fin Track. It shows you how to turn on the double press.
 
 **If the install is blocked**
 
 - On Samsung, Auto Blocker may stop it. It is in Settings > Security and privacy. Turn it off only while you install, then turn it back on.
 - Play Protect may say it doesn't know the app, because it isn't from the Play Store.
 
-**Already testing an older version?** Install the new one over it. Don't uninstall first, or your entries are deleted.
+**Already testing an older version?** Fin Track and Quick Add are one app now.
+
+1. Install the new Fin Track over the old one. **Don't uninstall Fin Track first**, or your entries are deleted.
+2. Choose **Fin Track** for the double press, where you chose Quick Add before. Try it.
+3. Then uninstall the old **Quick Add** app. Only that one.
 
 ## Worth knowing
 
@@ -39,7 +42,7 @@ Please leave out real balances, card numbers and passwords, and check screenshot
 Phone model:
 Android version:
 
-1. Did both apps install without trouble? If not, what did the phone say?
+1. Did the app install without trouble? If not, what did the phone say?
 2. Did the double press open Quick Add? (yes, no, or you used the Quick Settings tile)
 3. Add an expense with Quick Add. Was it quick? Did you tap anything by accident?
 4. In the app, add an entry and then edit its amount. Was anything confusing?
