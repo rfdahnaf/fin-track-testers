@@ -34,9 +34,18 @@ def nodes():
     except E.ParseError:
         return []
     out = []
-    for n in root.iter("node"):
-        b = list(map(int, re.findall(r"-?\d+", n.get("bounds", "0 0 0 0"))))
+
+    def walk(n, around):
+        b = list(map(int, re.findall(r"-?\d+", n.get("bounds") or "0 0 0 0")))
+        # Some Android versions cut this list off above the bottom of the screen. The label's button is still there.
+        if b[2] <= b[0] and around:
+            b = around
         out.append((n.get("text") or "", n.get("content-desc") or "", b))
+        for c in n:
+            walk(c, b if n.get("clickable") == "true" and b[2] > b[0] and b[3] > b[1] else None)
+
+    for n in root:
+        walk(n, None)
     return out
 
 
@@ -100,12 +109,13 @@ def tap_icon():
     home()
     w, h = size()
     b = None
-    for start, end, ms in ((.85, .15, 250), (.97, .3, 150), (.75, .35, 300), (.75, .35, 300)):
+    for start, end, ms in ((.85, .15, 250), (.97, .3, 150), (.75, .35, 300), (.6, .1, 250), (.85, .15, 250), (.75, .35, 300)):
         sh(f"input swipe {w // 2} {int(h * start)} {w // 2} {int(h * end)} {ms}")
         time.sleep(2)
         b = find("Fin Track", exact=True, wait=3)
         if b:
             break
+        home()
     if not b:
         raise AssertionError("no Fin Track icon in the app list")
     sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
@@ -115,6 +125,8 @@ def tap_icon():
 def spend(amount, account="Cash", category="Food"):
     for d in amount:
         tap(d, exact=True)
+    shown = [t for t, _, _ in nodes() if t.startswith("৳")]
+    assert "৳" + amount in shown, f"typed {amount}, but the panel shows {shown}"
     tap("Next")
     assert find("Paid from?"), "no account step"
     tap(account)
@@ -207,6 +219,32 @@ def _():
     assert APP not in top(), top() + " stayed open"
 
 
+@step("No tap on the number keys is lost, however fast")
+def _():
+    lost = []
+    for pause in (.25, .1, 0, 0):
+        home()
+        press_button()
+        at("QuickAddActivity")
+        assert find("Enter an amount"), "not empty"
+        time.sleep(1)
+        keys = {t: b for t, _, b in nodes() if re.fullmatch(r"\d", t)}
+        # The places are read once, before the first digit, as a thumb would.
+        sh(f"; sleep {pause}; ".join(f"input tap {(keys[d][0] + keys[d][2]) // 2} {(keys[d][1] + keys[d][3]) // 2}" for d in "7382619"))
+        time.sleep(1)
+        after = nodes()
+        shown = [t for t, _, _ in after if t.startswith("৳")]
+        if not any(re.sub(r"\D", "", t) == "7382619" for t in shown):
+            lost.append(f"{shown} with {pause} s between")
+        moved = max(abs(b[1] - keys[t][1]) for t, _, b in after if t in keys)
+        if moved > 2:
+            lost.append(f"the keys moved by {moved} pixels")
+        for _ in range(7):
+            tap("Delete last digit")
+        back()
+    assert not lost, "; ".join(lost)
+
+
 @step("The button works after the app was fully closed")
 def _():
     times = []
@@ -238,6 +276,11 @@ def _():
     at("MotherActivity")
     tap("History")
     assert find("41.00") and find("73.00"), "an entry is missing"
+    home()
+    tap_icon()
+    at("MotherActivity")
+    time.sleep(1.5)
+    assert "mInputShown=true" not in sh("dumpsys input_method"), "the keyboard opened by itself"
 
 
 @step("Holding the icon offers Quick Add")
@@ -251,8 +294,17 @@ def _():
     sh(f"cmd statusbar add-tile {APP}/.QuickAddTile")
     time.sleep(3)
     sh(f"cmd statusbar click-tile {APP}/.QuickAddTile")
-    at("QuickAddActivity")
+    try:
+        at("QuickAddActivity", wait=6)
+    except AssertionError:
+        # Not every Android version obeys that command, so tap the tile itself.
+        sh("cmd statusbar expand-settings")
+        time.sleep(2)
+        shot("tiles")
+        tap("Quick Add")
+        at("QuickAddActivity")
     back()
+    sh("cmd statusbar collapse")
 
 
 @step("Other apps can't open the full app directly")
