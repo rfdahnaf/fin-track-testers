@@ -73,13 +73,30 @@ def top():
     return m[0] if m else "?"
 
 
-def at(name, wait=12):
+popups = []
+
+
+def focus():
+    """The window that gets taps and keys. A screen can be in front a moment before it does."""
+    f = " ".join(re.findall(r"mCurrentFocus=(.*)", sh("dumpsys window")))
+    if "Not Responding" in f and APP not in f:
+        # The virtual phone itself is too slow. The app's own freezes are left alone, and found at the end.
+        popups.append(f.strip())
+        b = find("Wait", exact=True, wait=3)
+        if b:
+            sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+            time.sleep(1)
+    return f
+
+
+def at(name, wait=15):
     end = time.time() + wait
     while time.time() < end:
-        if name in top():
+        if name in top() and name in focus():
+            time.sleep(.5)
             return
-        time.sleep(.4)
-    raise AssertionError(f"expected {name}, but {top()} is in front")
+        time.sleep(.3)
+    raise AssertionError(f"expected {name}, but {top()} is in front and {focus()} has the focus")
 
 
 def home():
@@ -132,9 +149,9 @@ def spend(amount, account="Cash", category="Food"):
     tap(account)
     assert find("What was it for?"), "no category step"
     tap(category)
-    assert find("Done", exact=True), "no Saved panel"
-    # It also closes by itself, so the button may be gone by now.
-    b = find("Done", exact=True, wait=0)
+    # It also closes by itself, so on a slow phone it may be gone by now. What was saved is checked in History.
+    b = find("Done", exact=True, wait=2)
+    assert b or "QuickAddActivity" not in top(), "no Saved panel, and the panel is still open"
     if b:
         sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
     time.sleep(1.5)
@@ -169,6 +186,7 @@ def _():
         r = adb("install", "old/" + f, t=180)
         assert "Success" in r, r
     sh(f"am start -n {APP}/.MainActivity")
+    at("MainActivity", wait=60)
     tap("Skip", wait=40)
     sh(f"am start -n {OLD}/.OpenPanelActivity")
     at("QuickAddActivity")
@@ -293,16 +311,11 @@ def _():
     home()
     sh(f"cmd statusbar add-tile {APP}/.QuickAddTile")
     time.sleep(3)
+    # Opened first, as a person has to.
+    sh("cmd statusbar expand-settings")
+    time.sleep(2)
     sh(f"cmd statusbar click-tile {APP}/.QuickAddTile")
-    try:
-        at("QuickAddActivity", wait=6)
-    except AssertionError:
-        # Not every Android version obeys that command, so tap the tile itself.
-        sh("cmd statusbar expand-settings")
-        time.sleep(2)
-        shot("tiles")
-        tap("Quick Add")
-        at("QuickAddActivity")
+    at("QuickAddActivity")
     back()
     sh("cmd statusbar collapse")
 
@@ -384,6 +397,7 @@ def _():
     freezes = [l for l in adb("logcat", "-d").splitlines() if "ANR in " + APP in l]
     crash = adb("logcat", "-b", "crash", "-d") + "\n".join(freezes)
     assert APP not in crash, crash[-3000:]
+    return f"the virtual phone's own apps froze {len(popups)} times" if popups else ""
 
 
 info = {k: sh("getprop " + p).strip() for k, p in dict(android="ro.build.version.release", api="ro.build.version.sdk").items()}
