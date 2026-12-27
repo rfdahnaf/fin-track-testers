@@ -1,0 +1,53 @@
+name: Test on several phones
+on:
+  push:
+    branches: [phone-tests]
+permissions:
+  contents: read
+jobs:
+  phone:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Android 8, small old phone", id: a08-small, api: "26", target: default, arch: x86, profile: "Nexus 4" }
+          - { name: "Android 10, Pixel 3a, large text", id: a10-pixel3a, api: "29", target: google_apis, arch: x86, profile: "pixel_3a", font: "1.3" }
+          - { name: "Android 12, Pixel 5, dark", id: a12-pixel5, api: "31", target: google_apis, arch: x86_64, profile: "pixel_5", dark: "yes" }
+          - { name: "Android 13, Pixel 6", id: a13-pixel6, api: "33", target: google_apis, arch: x86_64, profile: "pixel_6" }
+          - { name: "Android 14, Pixel 7 Pro, dark", id: a14-pixel7pro, api: "34", target: google_apis, arch: x86_64, profile: "pixel_7_pro", dark: "yes" }
+          - { name: "Android 14, tablet", id: a14-tablet, api: "34", target: google_apis, arch: x86_64, profile: "pixel_tablet" }
+          - { name: "Android 15, Pixel 7", id: a15-pixel7, api: "35", target: google_apis, arch: x86_64, profile: "pixel_7" }
+          - { name: "Android 15, foldable", id: a15-fold, api: "35", target: google_apis, arch: x86_64, profile: "pixel_fold" }
+          - { name: "Android 16, Pixel 7, largest text", id: a16-pixel7, api: "36", target: google_apis, arch: x86_64, profile: "pixel_7", font: "1.5" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Allow fast virtual phones
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Get the version testers have now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.10.0 -R "$GITHUB_REPOSITORY" -D old
+      - name: Test
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          FONT: ${{ matrix.font }}
+          DARK: ${{ matrix.dark }}
+          PHONE: ${{ matrix.name }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: python3 phone-tests/run.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ matrix.id }}
+          path: out
